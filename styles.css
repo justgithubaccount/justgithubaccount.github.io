@@ -67,3 +67,32 @@ details[open] summary{color:var(--accent)}
 @media(max-width:720px){.orbital-art{max-height:410px;max-width:384.375px;margin-inline:auto}.orbital-controls{margin-top:14px}}
 @media(prefers-reduced-motion:reduce){.identity-orbit{animation:none}.helix-control,.orbital-controls,#orbital-moving-helix{display:none!important}#orbital-static-helix{visibility:visible}}
 @media(forced-colors:active){.helix-control:focus-visible,.orbital-buttons button:focus-visible{outline-color:Highlight}.orbital-buttons button{border-color:ButtonText}}
+/* Upcoming Context Layer is an unlinked concept, not another verified project. */
+.upcoming{padding-bottom:62px}
+.upcoming .project-upcoming{border-bottom:0;padding-bottom:24px}
+.context-art{min-height:450px;display:grid;place-items:center;background:radial-gradient(circle at 50% 52%,rgba(103,83,190,.17),transparent 60%),var(--bg)}
+.context-stage{position:relative;width:84%;height:365px}
+.context-stage::before{content:"";position:absolute;inset:3% 12%;border:1px solid rgba(125,123,220,.28);border-radius:50%;transform:rotate(-31deg)}
+.context-stage::after{content:"";position:absolute;inset:22% 13%;border:1px solid rgba(111,203,235,.19);border-radius:50%;transform:rotate(32deg)}
+.context-node{position:absolute;z-index:1;min-width:40%;padding:15px 12px;border:1px solid #646bb6;border-radius:9px;background:#131a31;box-shadow:0 12px 28px rgba(0,0,0,.17);text-align:center;font-size:16px;color:var(--fg);line-height:1.35}
+.context-node span{display:block;margin-top:6px;color:var(--muted);font-size:12px}
+.context-catalog{top:19%;left:0}
+.context-route{top:19%;right:0}
+.context-sources{bottom:14%;left:23%;width:54%;border-color:#4988a8}
+.project-copy .upcoming-label{display:inline-block;color:var(--accent);font:13px/1.5 monospace;margin-top:8px}
+.project-copy .upcoming-boundary{font-size:13px;color:var(--muted);margin-top:14px}
+@media(max-width:720px){.upcoming{padding-bottom:36px}.context-art{min-height:310px}.context-stage{width:90%;height:275px}.context-node{font-size:13px;padding:11px 7px}.context-node span{font-size:10px}.context-sources{left:19%;width:62%}}
+@media(forced-colors:active){.context-node{border-color:CanvasText}}
+
+/* Pinned evidence descriptions follow source paths and remain readable on narrow screens. */
+.evidence li span{display:block;color:var(--muted);font-size:12px;line-height:1.6;padding-top:3px}
+
+/* Native SVG handoff: interactive only on hover or keyboard focus, never on load. */
+#orbital-ai-link{cursor:pointer}
+#orbital-ai-panel{transition:fill .2s ease,stroke .2s ease,stroke-width .2s ease}
+#orbital-ai-halo{transform-box:fill-box;transform-origin:center;pointer-events:none}
+#orbital-ai-link:hover #orbital-ai-panel,#orbital-ai-link:focus-visible #orbital-ai-panel{fill:#1e2850;stroke:#96dbf5;stroke-width:2.5}
+#orbital-ai-link:hover #orbital-ai-halo,#orbital-ai-link:focus-visible #orbital-ai-halo{animation:orbital-ai-pulse 1.35s ease-in-out infinite}
+@keyframes orbital-ai-pulse{0%,100%{opacity:.14;transform:scale(1)}50%{opacity:.42;transform:scale(1.14)}}
+@media(prefers-reduced-motion:reduce){#orbital-ai-panel{transition:none!important}#orbital-ai-halo{animation:none!important}}
+@media(forced-colors:active){#orbital-ai-link:focus-visible #orbital-ai-panel{stroke:Highlight}}
