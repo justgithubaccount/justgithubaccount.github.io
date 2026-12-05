@@ -24,9 +24,19 @@ HTML_ATTRS = {'lang', 'charset', 'name', 'content', 'property', 'rel', 'href', '
 EXPORT_FILES = {'index.html', 'styles.css', 'robots.txt', 'sitemap.xml', 'llms.txt', 'structured-data.json', '.nojekyll', 'assets/favicon.svg', 'assets/orbital.svg', 'assets/orbital.js', 'assets/art-k8s.svg', 'assets/art-infra.svg', 'assets/art-fastapi.svg'}
 
 # Pin reviewed executable bytes independently of the editable export manifest.
-ORBITAL_JS_SHA256 = 'cd71519c6e75cb50d2f8e9bda3c1a0c61fc75feee74f69e54f31ab0457a585c0'
+ORBITAL_JS_SHA256 = '3d1ed672c1df1d364358f773d71e6f66e094544d8049ccef406a5c3ae09178f0'
 # Independently reviewed, exact outbound AI handoff. Rehashing the export cannot change it.
 ASK_AI_URL_SHA256 = '4ecf51f919da2666a0df9ece5eb7c731ad46ab8a79c2ebe0cf33e05345c5b086'
+
+
+# Exact internal hero link map; no arbitrary SVG URLs or event handlers.
+ORBITAL_INTERNAL_LINKS = {
+    'orbital-k8s-link': ('#k8s', 'GitOps platform'),
+    'orbital-infra-link': ('#infra', 'Cloud infrastructure'),
+    'orbital-fastapi-link': ('#fastapi', 'Applications and services'),
+    'orbital-context-link': ('#context-layer', 'Context Layer, coming soon'),
+    'orbital-agents-link': ('#agents-preview', 'AI-assisted operations, coming soon'),
+}
 
 
 def require(ok, message):
@@ -131,6 +141,7 @@ class Page(HTMLParser):
                 ids = {n.attrib['id'] for n in svg.iter() if 'id' in n.attrib}
                 require(not ids & self.ids, 'Duplicate inline SVG/HTML id')
                 self.ids.update(ids)
+                self.refs.extend(n.attrib['href'] for n in svg.iter() if n.tag.endswith('}a'))
                 self.inline_svgs.append(self.svg_buffer)
                 self.svg_buffer = None
             return
@@ -175,7 +186,7 @@ def audit_svg(path):
                               match.group(1), re.I), 'External or escaped CSS resource')
         root = audit_svg_text(text.replace(match.group(0), '', 1))
         ids = {node.attrib.get('id') for node in root.iter()}
-        require({f'public-node-{i}' for i in range(1, 4)} <= ids,
+        require({f'public-node-{i}' for i in range(1, 7)} <= ids,
                 'Missing reviewed public project nodes')
         no_disclosure(text)
     else:
@@ -196,23 +207,31 @@ def audit_svg_text(text, *, site_hero=False):
     ids = {node.attrib['id'] for node in root.iter() if 'id' in node.attrib}
     require(len(ids) == sum('id' in node.attrib for node in root.iter()), 'Duplicate SVG id')
     allowed = {'svg', 'title', 'desc', 'defs', 'linearGradient', 'radialGradient', 'stop', 'path', 'rect', 'circle', 'ellipse', 'g', 'text'}
-    attributes = {'id', 'viewBox', 'role', 'aria-labelledby', 'x1', 'y1', 'x2', 'y2', 'offset', 'stop-color', 'stop-opacity', 'cx', 'cy', 'r', 'fill', 'stroke', 'stroke-width', 'opacity', 'stroke-dasharray', 'rx', 'ry', 'x', 'y', 'width', 'height', 'transform', 'd', 'font-family', 'font-size', 'font-weight'}
+    attributes = {'id', 'viewBox', 'role', 'aria-labelledby', 'x1', 'y1', 'x2', 'y2', 'offset', 'stop-color', 'stop-opacity', 'cx', 'cy', 'r', 'fill', 'stroke', 'stroke-width', 'opacity', 'stroke-dasharray', 'rx', 'ry', 'x', 'y', 'width', 'height', 'transform', 'd', 'font-family', 'font-size', 'font-weight', 'text-anchor'}
     links = []
     for node in root.iter():
         tag = node.tag.rsplit('}', 1)[-1]
         require(node.tag.startswith('{http://www.w3.org/2000/svg}') and (tag in allowed or site_hero and tag == 'a'), 'Non-static SVG element')
         if tag == 'a':
-            require(site_hero and node.attrib.get('id') == 'orbital-ai-link', 'Unapproved SVG link')
-            require(set(node.attrib) == {'id', 'href', 'target', 'rel', 'tabindex', 'aria-label'}, 'Unapproved SVG link attributes')
-            require(is_ask_ai_url(node.attrib['href']), 'Unreviewed ChatGPT prompt URL')
-            require(node.attrib['target'] == '_blank' and node.attrib['rel'] == 'noopener noreferrer' and node.attrib['tabindex'] == '0', 'Unsafe SVG link handling')
-            require(node.attrib['aria-label'] == 'Ask ChatGPT about Jenya using public sources', 'Unreviewed SVG link label')
-            links.append(node)
+            ident = node.attrib.get('id')
+            require(site_hero and ident in set(ORBITAL_INTERNAL_LINKS) | {'orbital-ai-link'}, 'Unapproved SVG link')
+            if ident == 'orbital-ai-link':
+                require(set(node.attrib) == {'id', 'href', 'target', 'rel', 'tabindex', 'aria-label'}, 'Unapproved SVG link attributes')
+                require(is_ask_ai_url(node.attrib['href']), 'Unreviewed ChatGPT prompt URL')
+                require(node.attrib['target'] == '_blank' and node.attrib['rel'] == 'noopener noreferrer', 'Unsafe SVG link handling')
+                require(node.attrib['aria-label'] == 'Ask ChatGPT about Jenya using public sources', 'Unreviewed SVG link label')
+            else:
+                require(set(node.attrib) == {'id', 'href', 'tabindex', 'aria-label'}, 'Unapproved SVG navigation attributes')
+                require((node.attrib['href'], node.attrib['aria-label']) == ORBITAL_INTERNAL_LINKS[ident], 'Unapproved SVG navigation target')
+            require(node.attrib['tabindex'] == '0', 'Inaccessible SVG link')
+            links.append(ident)
         for name, value in node.attrib.items():
             require(name in (attributes | ({'href', 'target', 'rel', 'tabindex', 'aria-label'} if tag == 'a' else set())), 'SVG unsupported attribute')
             if name == 'href' and tag == 'a':
                 continue  # Exact ChatGPT URL is already independently pinned.
             require(not re.search(r'https?:|data:|javascript:|@font-face', value), 'SVG external resource')
+            if name == 'text-anchor':
+                require(tag == 'text' and value in ('start', 'middle', 'end'), 'Unsupported SVG text anchor')
             if name in ('fill', 'stroke', 'stop-color'):
                 require(re.fullmatch(r'#[0-9a-fA-F]{3,8}|none|currentColor|url\(#[A-Za-z][\w-]*\)', value), 'Unsupported SVG paint value')
             for ref in re.findall(r'url\s*\(([^)]+)\)', value, re.I):
@@ -220,7 +239,8 @@ def audit_svg_text(text, *, site_hero=False):
     for node in root.iter():
         if 'aria-labelledby' in node.attrib:
             require(all(ref in ids for ref in node.attrib['aria-labelledby'].split()), 'SVG unresolved label reference')
-    require(len(links) == (1 if site_hero else 0), 'Missing or extra SVG link')
+    expected_links = set(ORBITAL_INTERNAL_LINKS) | {'orbital-ai-link'} if site_hero else set()
+    require(len(links) == len(expected_links) and set(links) == expected_links, 'Missing or extra SVG link')
     if site_hero:
         require(root.attrib.get('role') == 'group', 'Inline SVG link is hidden from assistive technology')
     return root
