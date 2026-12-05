@@ -132,6 +132,7 @@
   guarded(() => {
     drawing = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     drawing.id = 'orbital-moving-helix';
+    drawing.setAttribute('transform', still.getAttribute('transform'));
     drawing.setAttribute('visibility', 'hidden');
     paths = Array.from({length: 5}, (_, i) => {
       const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
