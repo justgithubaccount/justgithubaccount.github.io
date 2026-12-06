@@ -218,3 +218,34 @@
     updateMode();
   })();
 })();
+
+/* Independent project flow lifecycle; no animation frame scheduling. */
+(() => {
+  'use strict';
+  if (!window.IntersectionObserver) return;
+  const cards = Array.from(document.querySelectorAll('.project > .project-art'));
+  const visible = new Set();
+  let observer;
+  const sync = () => {
+    for (const card of cards) {
+      card.classList.toggle('is-project-visible', !document.hidden && visible.has(card));
+    }
+  };
+  try {
+    observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) visible.add(entry.target);
+        else visible.delete(entry.target);
+      }
+      sync();
+    }, { threshold: 0.01 });
+    for (const card of cards) {
+      observer.observe(card);
+      card.classList.add('is-project-enhanced');
+    }
+    document.addEventListener('visibilitychange', sync);
+  } catch (_) {
+    if (observer) observer.disconnect();
+    for (const card of cards) card.classList.remove('is-project-enhanced', 'is-project-visible');
+  }
+})();

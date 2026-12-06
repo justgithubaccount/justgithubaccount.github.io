@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 from html.parser import HTMLParser
+from html import escape
 import json
 from pathlib import Path
 import re
@@ -21,10 +22,12 @@ EVIDENCE = {
 VOID = {'meta', 'link', 'img', 'br', 'hr', 'input', 'source', 'wbr', 'area', 'base', 'col', 'embed', 'param', 'track'}
 HTML_TAGS = {'html', 'head', 'meta', 'title', 'link', 'script', 'body', 'a', 'header', 'span', 'nav', 'main', 'section', 'div', 'h1', 'h2', 'h3', 'p', 'ul', 'li', 'ol', 'article', 'img', 'details', 'summary', 'code', 'br', 'footer', 'button'}
 HTML_ATTRS = {'lang', 'charset', 'name', 'content', 'property', 'rel', 'href', 'type', 'class', 'id', 'src', 'alt', 'width', 'height', 'loading', 'fetchpriority', 'role', 'open', 'hidden', 'tabindex', 'defer'}
-EXPORT_FILES = {'index.html', 'styles.css', 'robots.txt', 'sitemap.xml', 'llms.txt', 'structured-data.json', '.nojekyll', 'assets/favicon.svg', 'assets/orbital.svg', 'assets/orbital.js', 'assets/art-k8s.svg', 'assets/art-infra.svg', 'assets/art-fastapi.svg'}
+STUDY_PAGE = 'orbital-study.html'
+STUDY_CSS = 'orbital-study.css'
+EXPORT_FILES = {STUDY_PAGE, STUDY_CSS, 'index.html', 'styles.css', 'robots.txt', 'sitemap.xml', 'llms.txt', 'structured-data.json', '.nojekyll', 'assets/favicon.svg', 'assets/orbital.svg', 'assets/orbital.js', 'assets/art-k8s.svg', 'assets/art-infra.svg', 'assets/art-fastapi.svg'}
 
 # Pin reviewed executable bytes independently of the editable export manifest.
-ORBITAL_JS_SHA256 = '3d1ed672c1df1d364358f773d71e6f66e094544d8049ccef406a5c3ae09178f0'
+ORBITAL_JS_SHA256 = 'd8408178cd8a4586686d9effe1347b55bb3ed81a61da97f5555bee0709cf11b9'
 # Independently reviewed, exact outbound AI handoff. Rehashing the export cannot change it.
 ASK_AI_URL_SHA256 = '4ecf51f919da2666a0df9ece5eb7c731ad46ab8a79c2ebe0cf33e05345c5b086'
 
@@ -68,12 +71,15 @@ def public_url(url):
 
 
 class Page(HTMLParser):
-    def __init__(self):
+    def __init__(self, *, study=False):
         super().__init__(convert_charrefs=True)
+        self.study = study
         self.ids, self.refs, self.stack, self.headings = set(), [], [], []
         self.json_ld, self.in_script, self.script_body = [], False, ''
         self.canonical, self.robots, self.lang, self.viewport = None, None, None, None
         self.svg_buffer, self.inline_svgs = None, []
+        self.inline_projects, self.inline_heroes = set(), 0
+        self.context = []
         self.local_scripts, self.script_kind = 0, None
 
     def handle_starttag(self, tag, attrs):
@@ -99,6 +105,7 @@ class Page(HTMLParser):
             self.ids.add(attrs['id'])
         if tag not in VOID:
             self.stack.append(tag)
+            self.context.append(attrs)
         if tag == 'html':
             self.lang = attrs.get('lang')
         if tag in {'h1', 'h2', 'h3'}:
@@ -137,7 +144,35 @@ class Page(HTMLParser):
             name = {'lineargradient': 'linearGradient', 'radialgradient': 'radialGradient'}.get(tag, tag)
             self.svg_buffer += f'</{name}>'
             if tag == 'svg':
-                svg = audit_svg_text(self.svg_buffer, site_hero=True)
+                match = re.match(r'<svg id="project-(k8s|infra|fastapi)-art" ', self.svg_buffer)
+                if match:
+                    require(not self.study, 'Project artwork is not allowed in the historical study')
+                    kind = match[1]
+                    require(kind not in self.inline_projects, 'Duplicate inline project artwork')
+                    require(self.stack[-2:] == ['article', 'div']
+                            and self.context[-2].get('id') == kind
+                            and self.context[-1].get('class') == 'project-art',
+                            'Misplaced inline project artwork')
+                    svg = audit_svg_text(self.svg_buffer)
+                    prefix = f'project-{kind}-'
+                    require(svg.attrib.get('id') == prefix + 'art'
+                            and svg.attrib.get('role') == 'img'
+                            and svg.attrib.get('viewBox') == '0 45 600 540'
+                            and svg.attrib.get('aria-labelledby') == prefix + 'title ' + prefix + 'desc',
+                            'Unexpected inline project SVG identity')
+                    require(all(n.attrib['id'].startswith(prefix) for n in svg.iter() if 'id' in n.attrib),
+                            'Foreign inline project SVG id')
+                    ns = '{http://www.w3.org/2000/svg}'
+                    require(svg.find(ns + 'title').attrib.get('id') == prefix + 'title'
+                            and svg.find(ns + 'desc').attrib.get('id') == prefix + 'desc',
+                            'Unexpected project SVG labels')
+                    self.inline_projects.add(kind)
+                else:
+                    require(self.inline_heroes == 0, 'Unknown or duplicate inline SVG')
+                    svg = audit_svg_text(self.svg_buffer, site_hero=True, study=self.study)
+                    require(svg.attrib.get('aria-labelledby') == 'orbital-title orbital-desc',
+                            'Unknown inline hero SVG identity')
+                    self.inline_heroes += 1
                 ids = {n.attrib['id'] for n in svg.iter() if 'id' in n.attrib}
                 require(not ids & self.ids, 'Duplicate inline SVG/HTML id')
                 self.ids.update(ids)
@@ -149,6 +184,7 @@ class Page(HTMLParser):
             return
         require(self.stack and self.stack[-1] == tag, f'Unbalanced HTML element: {tag}')
         self.stack.pop()
+        self.context.pop()
         if tag == 'script':
             self.in_script = False
             if self.script_kind == 'json':
@@ -167,7 +203,7 @@ class Page(HTMLParser):
 
     def handle_data(self, data):
         if self.svg_buffer is not None:
-            self.svg_buffer += data
+            self.svg_buffer += escape(data, quote=False)
         elif self.in_script:
             self.script_body += data
 
@@ -194,7 +230,7 @@ def audit_svg(path):
     return True
 
 
-def audit_svg_text(text, *, site_hero=False):
+def audit_svg_text(text, *, site_hero=False, study=False):
     require(len(text.encode()) < 100_000, 'SVG exceeds byte budget')
     require(not re.search(r'<\?|<!DOCTYPE|<!ENTITY', text, re.I), 'SVG processing instruction or entity declaration')
     try:
@@ -222,7 +258,10 @@ def audit_svg_text(text, *, site_hero=False):
                 require(node.attrib['aria-label'] == 'Ask ChatGPT about Jenya using public sources', 'Unreviewed SVG link label')
             else:
                 require(set(node.attrib) == {'id', 'href', 'tabindex', 'aria-label'}, 'Unapproved SVG navigation attributes')
-                require((node.attrib['href'], node.attrib['aria-label']) == ORBITAL_INTERNAL_LINKS[ident], 'Unapproved SVG navigation target')
+                target, label = ORBITAL_INTERNAL_LINKS[ident]
+                if study:
+                    target = 'index.html' + target
+                require((node.attrib['href'], node.attrib['aria-label']) == (target, label), 'Unapproved SVG navigation target')
             require(node.attrib['tabindex'] == '0', 'Inaccessible SVG link')
             links.append(ident)
         for name, value in node.attrib.items():
@@ -253,6 +292,40 @@ def no_disclosure(text):
     require(not re.search(r'\b(?:10\.(?:\d{1,3}\.){2}\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b', text), 'Private network address')
 
 
+def audit_orbital_study(root, main):
+    page = Page(study=True)
+    page.feed((root / STUDY_PAGE).read_text(encoding='utf-8'))
+    require(not page.stack and page.svg_buffer is None, 'Unclosed study HTML elements')
+    require(len(page.inline_svgs) == 1 and page.inline_heroes == 1
+            and not page.inline_projects and page.local_scripts == 1,
+            'Invalid historical study projection')
+    require(page.lang == 'en' and page.viewport == 'width=device-width, initial-scale=1',
+            'Study language/viewport missing')
+    require(page.headings.count('h1') == 1 and 'main' in page.ids, 'Missing study heading/landmark')
+    require(page.canonical == SITE + STUDY_PAGE and page.robots == 'noindex, nofollow'
+            and not page.json_ld, 'Historical study must not alter indexed portfolio metadata')
+    required = {'#main', 'index.html', 'index.html#work', STUDY_CSS,
+                'assets/favicon.svg', 'assets/orbital.js', PROFILE, SITE + STUDY_PAGE}
+    required.update('index.html' + target for target, _ in ORBITAL_INTERNAL_LINKS.values())
+    require(set(ref for ref in page.refs if not is_ask_ai_url(ref)) == required
+            and sum(is_ask_ai_url(ref) for ref in page.refs) == 2,
+            'Unexpected or missing historical study navigation/resources')
+    for ref in required:
+        u = urlsplit(ref)
+        if u.scheme or u.netloc:
+            require(ref in (PROFILE, SITE + STUDY_PAGE), 'Unexpected study external URL')
+        elif u.path:
+            dest = (root / u.path).resolve()
+            require(dest.is_relative_to(root) and dest.is_file(), 'Missing study resource: ' + ref)
+            if u.fragment:
+                require(u.path == 'index.html' and u.fragment in main.ids,
+                        'Broken study to profile navigation: ' + ref)
+        else:
+            require(u.fragment in page.ids, 'Broken study navigation: ' + ref)
+    require(STUDY_PAGE in main.refs, 'Missing profile link to historical study')
+    return len(page.refs)
+
+
 def audit_site(root):
     root = root.resolve()
     info = json.loads((root / 'build-info.json').read_text())
@@ -275,7 +348,9 @@ def audit_site(root):
     page = Page()
     page.feed((root / 'index.html').read_text())
     require(not page.stack and page.svg_buffer is None, 'Unclosed HTML elements')
-    require(len(page.inline_svgs) == 1 and page.local_scripts == 1, 'Missing orbital enhancement/fallback')
+    require(len(page.inline_svgs) == 4 and page.inline_heroes == 1
+            and page.inline_projects == {'k8s', 'infra', 'fastapi'}
+            and page.local_scripts == 1, 'Missing orbital or project enhancement/fallback')
     require(hashlib.sha256((root / 'assets/orbital.js').read_bytes()).hexdigest() == ORBITAL_JS_SHA256, 'Unreviewed orbital script bytes')
     require(page.lang == 'en' and page.viewport == 'width=device-width, initial-scale=1', 'Language/viewport missing')
     require(page.headings.count('h1') == 1 and 'main' in page.ids, 'Missing main heading/landmark')
@@ -297,15 +372,17 @@ def audit_site(root):
             require(dest.is_relative_to(root) and dest.is_file(), f'Missing or unsafe local resource: {ref}')
         else:
             require(u.fragment in page.ids, f'Broken local navigation: {ref}')
+    study_refs = audit_orbital_study(root, page)
     svgs = list((root / 'assets').glob('*.svg'))
     for svg in svgs:
         audit_svg(svg)
-    css = (root / 'styles.css').read_text()
-    # This generated sheet needs neither escapes nor image/font resources. Refuse
-    # them rather than trying to implement the browser's CSS tokenizer in regex.
-    require('\\' not in css and not re.search(r'@import|url\s*\(|image-set\s*\(|src\s*\(|https?:|//|data:', css, re.I), 'External or escaped CSS resource')
-    require('@media' in css and 'prefers-reduced-motion' in css and ':focus-visible' in css, 'Missing responsive/accessibility styles')
-    return {'result': 'PASS', 'files_hashed': len(files), 'html_refs': len(page.refs), 'svg_checked': len(svgs), 'publication_state': info['publication_state']}
+    for name in ('styles.css', STUDY_CSS):
+        css = (root / name).read_text(encoding='utf-8')
+        # This generated sheet needs neither escapes nor image/font resources. Refuse
+        # them rather than trying to implement the browser's CSS tokenizer in regex.
+        require('\\' not in css and not re.search(r'@import|url\s*\(|image-set\s*\(|src\s*\(|https?:|//|data:', css, re.I), 'External or escaped CSS resource')
+        require('@media' in css and 'prefers-reduced-motion' in css and ':focus-visible' in css, 'Missing responsive/accessibility styles')
+    return {'result': 'PASS', 'files_hashed': len(files), 'html_refs': len(page.refs) + study_refs, 'svg_checked': len(svgs), 'publication_state': info['publication_state']}
 
 
 def audit_profile(root):
