@@ -112,3 +112,30 @@ details[open] summary{color:var(--accent)}
 @media(max-width:1000px){.hero{display:flex;flex-direction:column;align-items:stretch;gap:24px;min-height:0}.hero-visual{width:min(100%,540px);margin:0 auto}.orbital-art{max-height:none;max-width:none}.ecosystem-mobile-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:18px}.ecosystem-mobile-nav a{min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;border:1px solid var(--line);border-radius:8px;font-size:12px;text-decoration:none}.ecosystem-mobile-nav a:hover,.ecosystem-mobile-nav a:focus-visible{border-color:var(--cyan)}}
 @media(prefers-reduced-motion:reduce){.orbital-art svg a [id$="-halo"],.orbital-art svg a [id$="-pill"],.orbital-art svg a [id$="-orb"]{transition:none!important}.is-interactive :is(#orbital-node-1,#orbital-node-2,#orbital-node-3,#orbital-node-4,#orbital-node-5,#orbital-node-6){animation:none!important}}
 @media(forced-colors:active){.orbital-art svg a:focus-visible [id$="-orb"],.orbital-art svg a:focus-visible [id$="-pill"]{stroke:Highlight;stroke-width:3}}
+
+/* Project diagrams share static SVG geometry with the Profile cards.
+   Spherical cores retain the hero's depth and luminous rim. Only the local
+   signal, halo, core and icon respond to each conceptual flow phase. */
+.project-art > svg{display:block;width:100%;height:auto;aspect-ratio:600/540}
+.project-art{--project-cycle:18s;--project-phase-two:-12s;--project-phase-three:-6s;--project-play:paused}
+#infra .project-art{--project-cycle:21s;--project-phase-two:-14s;--project-phase-three:-7s}
+#fastapi .project-art{--project-cycle:24s;--project-phase-two:-16s;--project-phase-three:-8s}
+.project-art.is-project-visible{--project-play:running}
+.project-art :is([id$="-signal-2"],[id$="-node-2-halo"],[id$="-node-2-core"],[id$="-node-2-icon"],[id$="-node-2-label"],[id$="-node-2-terminal"]){--project-delay:var(--project-phase-two)}
+.project-art :is([id$="-signal-3"],[id$="-node-3-halo"],[id$="-node-3-core"],[id$="-node-3-icon"],[id$="-node-3-label"],[id$="-node-3-terminal"]){--project-delay:var(--project-phase-three)}
+.project-art.is-project-enhanced :is([id*="-signal-"],[id$="-halo"],[id$="-core"],[id$="-icon"],[id$="-label"],[id$="-terminal"]){animation-duration:var(--project-cycle);animation-delay:var(--project-delay,0s);animation-iteration-count:infinite;animation-timing-function:ease-in-out;animation-play-state:var(--project-play)}
+.project-art.is-project-enhanced [id*="-signal-"]{animation-name:project-flow;animation-timing-function:linear}
+.project-art.is-project-enhanced [id$="-halo"]{animation-name:project-node-light}
+.project-art.is-project-enhanced [id$="-core"]{animation-name:project-node-core}
+.project-art.is-project-enhanced [id$="-icon"]{animation-name:project-icon;transform-box:fill-box;transform-origin:center}
+.project-art.is-project-enhanced [id$="-label"]{animation-name:project-label}
+.project-art.is-project-enhanced [id$="-terminal"]{animation-name:project-terminal;transform-box:fill-box;transform-origin:center}
+#k8s .project-art.is-project-enhanced [id$="-node-2-icon"]{animation-name:project-reconcile}
+@keyframes project-flow{0%,8%{stroke-dashoffset:0;opacity:0}12%{opacity:1}30%{stroke-dashoffset:-330;opacity:1}34%,100%{stroke-dashoffset:-440;opacity:0}}
+@keyframes project-node-light{0%,33%,100%{opacity:.18;stroke-width:2}8%,23%{opacity:.88;stroke-width:3.5}}
+@keyframes project-node-core{0%,33%,100%{filter:brightness(.92);stroke-width:1.5}8%,23%{filter:brightness(1.38);stroke-width:2.8}}
+@keyframes project-icon{0%,33%,100%{opacity:.85;stroke-width:2.5;transform:scale(1)}8%,23%{opacity:1;stroke-width:3.3;transform:scale(1.12)}}
+@keyframes project-reconcile{0%{transform:rotate(0deg);stroke-width:2.5}8%,23%{stroke-width:3.3}33%,100%{transform:rotate(360deg);stroke-width:2.5}}
+@keyframes project-label{0%,33%,100%{fill:#e1e4ff}8%,23%{fill:#ffffff}}
+@keyframes project-terminal{0%,33%,100%{transform:scale(1);opacity:.7}8%,23%{transform:scale(1.6);opacity:1}}
+@media(prefers-reduced-motion:reduce){.project-art.is-project-enhanced :is([id*="-signal-"],[id$="-halo"],[id$="-core"],[id$="-icon"],[id$="-label"],[id$="-terminal"]){animation:none!important}}
