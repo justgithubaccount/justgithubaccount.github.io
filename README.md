@@ -22,6 +22,10 @@ Orbital study page.
   — 17/17 exported files and audit script matched the merged source by Git blob SHA.
 - [GitHub Pages deployment](https://github.com/justgithubaccount/justgithubaccount.github.io/actions/runs/47622213030)
   — SUCCESS for Pages commit [`13c641f`](https://github.com/justgithubaccount/justgithubaccount.github.io/commit/13c641f94f1fa79b323b8a7d928b68a5b4819180).
+- [Live HTTPS verification](https://github.com/justgithubaccount/justgithubaccount.github.io/actions/runs/47623076162/job/145998351530)
+  — 6 December 2026, 07:29 UTC: HTTP 200 and exact SHA-256 for all 15
+  public resources, including the main page and Orbital study. Browser
+  interaction and visual QA were not part of this check.
 
 [`build-info.json`](build-info.json) records the current export's manifest,
 generator, publication state and file digests. A deployment receipt and
