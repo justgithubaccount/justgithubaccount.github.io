@@ -26,6 +26,9 @@ STUDY_PAGE = 'orbital-study.html'
 STUDY_CSS = 'orbital-study.css'
 EXPORT_FILES = {STUDY_PAGE, STUDY_CSS, 'index.html', 'styles.css', 'robots.txt', 'sitemap.xml', 'llms.txt', 'structured-data.json', '.nojekyll', 'assets/favicon.svg', 'assets/orbital.svg', 'assets/orbital.js', 'assets/art-k8s.svg', 'assets/art-infra.svg', 'assets/art-fastapi.svg'}
 
+# Pin the operator-approved Google Search Console public proof independently of export metadata.
+GOOGLE_SITE_VERIFICATION_SHA256 = 'a6475c85fe4bae66692cff10cddff6369e8325752b3254d4cb654a0bf203161b'
+
 # Pin reviewed executable bytes independently of the editable export manifest.
 ORBITAL_JS_SHA256 = 'd8408178cd8a4586686d9effe1347b55bb3ed81a61da97f5555bee0709cf11b9'
 # Independently reviewed, exact outbound AI handoff. Rehashing the export cannot change it.
@@ -77,6 +80,7 @@ class Page(HTMLParser):
         self.ids, self.refs, self.stack, self.headings = set(), [], [], []
         self.json_ld, self.in_script, self.script_body = [], False, ''
         self.canonical, self.robots, self.lang, self.viewport = None, None, None, None
+        self.google_site_verification = False
         self.svg_buffer, self.inline_svgs = None, []
         self.inline_projects, self.inline_heroes = set(), 0
         self.context = []
@@ -110,6 +114,14 @@ class Page(HTMLParser):
             self.lang = attrs.get('lang')
         if tag in {'h1', 'h2', 'h3'}:
             self.headings.append(tag)
+        if tag == 'meta' and (attrs.get('name') or '').strip().lower() == 'google-site-verification':
+            require(not self.study and self.stack == ['html', 'head'],
+                    'Google verification belongs only in the main page head')
+            require(not self.google_site_verification, 'Duplicate Google verification tag')
+            require(set(attrs) == {'name', 'content'} and attrs['name'] == 'google-site-verification'
+                    and hashlib.sha256((attrs['content'] or '').encode('utf-8')).hexdigest()
+                    == GOOGLE_SITE_VERIFICATION_SHA256, 'Unreviewed Google verification tag')
+            self.google_site_verification = True
         if tag == 'meta' and attrs.get('name') == 'robots':
             self.robots = attrs.get('content')
         if tag == 'meta' and attrs.get('name') == 'viewport':
@@ -357,6 +369,7 @@ def audit_site(root):
     require(page.canonical == SITE, 'Wrong canonical')
     require(page.json_ld == [json.loads((root / 'structured-data.json').read_text())], 'JSON-LD drift')
     indexing = info['publication_state'] == 'RELEASE_APPROVED'
+    require(page.google_site_verification == indexing, 'Incorrect Google verification publication state')
     require(page.robots == ('index, follow' if indexing else 'noindex, nofollow'), 'Incorrect indexing meta')
     require(('Allow: /' if indexing else 'Disallow: /') in (root / 'robots.txt').read_text(), 'Incorrect robots rule')
     tree = ET.parse(root / 'sitemap.xml')
