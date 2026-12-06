@@ -7,7 +7,7 @@
     "assets/favicon.svg": "a95cd7eef6504280319f257e50bbf42849e126d094231b16b4b3c15f0ade8352",
     "assets/orbital.js": "d8408178cd8a4586686d9effe1347b55bb3ed81a61da97f5555bee0709cf11b9",
     "assets/orbital.svg": "128f276306e2d32b1d9ae54a52ff2bc9c4116a2313a61677f270d3fba2ca66d7",
-    "index.html": "6cd5bcc858c9495de4a471d580c0ae324ad6bc59969dcbaa6a91141d0f4083a2",
+    "index.html": "69b1f4515fbd9c21c4a84d710c76110c13eb24896665c39d65108c47d3b5160b",
     "llms.txt": "f0b8cd651276461bd6bffd93daac12d68ea14cda3531bc781fac903104543acb",
     "orbital-study.css": "51e96489d72e907c6fd3feb393fa0fe67053913b72d2b5bb9e1a95c31486b608",
     "orbital-study.html": "92e04711faf15c40165b6eff8a5f8c28c0bd3020acf4a79bf9185bbb2fc987fc",
@@ -16,7 +16,7 @@
     "structured-data.json": "2d2446a589040beb46a9fbe6ac38519bb1eefdcad553cb334ab2012f316e40cc",
     "styles.css": "180711b8ca665e56ff37fab71cd2294bb8715b73d10a98e28ec7e87b7fd9f125"
   },
-  "generator_sha256": "11e4e454848b9ce6e8841f4515c885366db57bc300491d9bae8de5dabc25eedb",
+  "generator_sha256": "79f394f636063903e6dd4d26ac1dafa616631ec231da9c77a3a7dc39e593c41a",
   "manifest_sha256": "1c956ccd9995168fe29856e8ab0a5b7df9c63fdaba1c73e9b1e6524de6f9f680",
   "publication_state": "RELEASE_APPROVED",
   "schema_version": "portfolio-export.v1"
