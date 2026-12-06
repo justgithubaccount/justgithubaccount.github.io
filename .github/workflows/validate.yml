@@ -17,3 +17,33 @@ jobs:
         with:
           python-version: '3.12'
       - run: python3 scripts/audit.py --site-only --root .
+      # Temporary release verification: remove before merging the README-only change.
+      - name: Verify the deployed public export over HTTPS
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+
+          base = 'https://justgithubaccount.github.io/'
+          metadata = Path('build-info.json').read_bytes()
+          info = json.loads(metadata)
+          expected = dict(info['files'])
+          expected.pop('.nojekyll')  # deployment marker, not a public resource
+          expected['build-info.json'] = hashlib.sha256(metadata).hexdigest()
+          for name, digest in sorted(expected.items()):
+              url = base if name == 'index.html' else base + name
+              size = Path(name).stat().st_size
+              req = Request(url, headers={'User-Agent': 'Portfolio-Release-Smoke/1.0', 'Cache-Control': 'no-cache', 'Accept-Encoding': 'identity'})
+              with urlopen(req, timeout=20) as res:
+                  body = res.read(size + 1)
+                  actual = hashlib.sha256(body).hexdigest()
+                  print(f'HTTP {res.status} {url} content-type={res.headers.get_content_type()} sha256={actual}', flush=True)
+                  assert res.status == 200 and res.geturl() == url, f'Unexpected HTTP response: {url}'
+                  assert actual == digest, f'Live export mismatch: {url}'
+                  if name.endswith('.html'):
+                      assert res.headers.get_content_type() == 'text/html', f'Invalid HTML content type: {url}'
+              print(f'PASS {name}', flush=True)
+          print(f'LIVE_EXPORT_PASS {len(expected)}/{len(expected)} exact public resources', flush=True)
+          PY
