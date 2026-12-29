@@ -44,6 +44,13 @@ ORBITAL_INTERNAL_LINKS = {
     'orbital-agents-link': ('#agents-preview', 'AI-assisted operations, coming soon'),
 }
 
+# The one external script: the VAST CX support chat on the main page. The key is public;
+# the widget server accepts it only from the site origins registered for it.
+CHAT_WIDGET_KEY = 'wk_z-qex7p7Pgj5gGlG9cOuDHBa9R1F_oEn'
+CHAT_WIDGET_ATTRS = {'async': None,
+                     'src': 'https://app.vastcx.com/support/widget.v1.js#key=' + CHAT_WIDGET_KEY,
+                     'data-vastcx-widget-key': CHAT_WIDGET_KEY}
+
 
 def require(ok, message):
     if not ok:
@@ -85,6 +92,7 @@ class Page(HTMLParser):
         self.inline_projects, self.inline_heroes = set(), 0
         self.context = []
         self.local_scripts, self.script_kind = 0, None
+        self.chat_widgets = 0
 
     def handle_starttag(self, tag, attrs):
         if tag == 'svg' or self.svg_buffer is not None:
@@ -94,6 +102,14 @@ class Page(HTMLParser):
             return
         require(len(attrs) == len(dict(attrs)), 'Duplicate HTML attribute')
         attrs = dict(attrs)
+        if tag == 'script' and attrs == CHAT_WIDGET_ATTRS:
+            require(not self.study and self.stack == ['html', 'body'] and not self.chat_widgets,
+                    'Chat widget belongs once in the main page body')
+            self.chat_widgets += 1
+            self.stack.append(tag)
+            self.context.append(attrs)
+            self.in_script, self.script_kind, self.script_body = True, 'widget', ''
+            return
         require(tag in HTML_TAGS, f'Unapproved HTML element: {tag}')
         require(all(k in HTML_ATTRS or k.startswith('aria-') for k in attrs), 'Unapproved HTML attribute')
         if 'src' in attrs:
@@ -363,6 +379,7 @@ def audit_site(root):
     require(len(page.inline_svgs) == 4 and page.inline_heroes == 1
             and page.inline_projects == {'k8s', 'infra', 'fastapi'}
             and page.local_scripts == 1, 'Missing orbital or project enhancement/fallback')
+    require(page.chat_widgets == 1, 'Missing chat widget')
     require(hashlib.sha256((root / 'assets/orbital.js').read_bytes()).hexdigest() == ORBITAL_JS_SHA256, 'Unreviewed orbital script bytes')
     require(page.lang == 'en' and page.viewport == 'width=device-width, initial-scale=1', 'Language/viewport missing')
     require(page.headings.count('h1') == 1 and 'main' in page.ids, 'Missing main heading/landmark')
